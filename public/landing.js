@@ -73,8 +73,13 @@
       if (section === 'wishes') return renderWishes();
       return renderRsvp(config);
     }).join('');
-    app.className = 'landing-shell page-' + config.page;
+    var keptGate = app.querySelector('.gate');
+    app.className = 'landing-shell page-' + config.page + (keptGate ? ' sealed' : '');
     app.innerHTML = renderNavigation(content) + '<main id="main-content" tabindex="-1">' + renderHero(config) + renderSaveDate(config) + sections + '</main>' + renderFooter(content) + renderGalleryDialog();
+    if (keptGate) {
+      app.prepend(keptGate);
+      setInert(true);
+    }
     startCountdown(config);
     bindWishForm();
     bindGallery();
@@ -93,13 +98,19 @@
       }
     };
     updateNav();
-    app.querySelector('.hero-button').addEventListener('click', openLetter);
     animateInvitation();
     restoreDraft(draft);
     if (initial) {
       scrollToHash();
-      if (!location.hash && !window.scrollY && !reducedMotion.matches) welcome(content);
+      if (!location.hash && !window.scrollY && !reducedMotion.matches) gate(content);
     }
+  }
+
+  function guestName() {
+    try {
+      var name = new URLSearchParams(location.search).get('to') || '';
+      return name.trim().slice(0, 60);
+    } catch (error) { return ''; }
   }
 
   function renderNavigation(content) {
@@ -115,7 +126,7 @@
     var names = [content.brideName, content.groomName].filter(function (name) { return name && name.trim(); });
     var heading = names.length ? names.map(function (name) { return '<span class="couple-name">' + esc(name) + '</span>'; }).join('<span class="hero-ampersand">&amp;</span>') : '<span class="couple-name">Ngày chung đôi</span>';
     return '<header class="hero hero-' + config.heroLayout + (!image ? ' hero-no-image' : '') + '" id="home"><div class="hero-media">' + (image ? imageTag(image, 'Ảnh cưới', true) : '') + '</div><div class="hero-overlay" aria-hidden="true"></div><div class="hero-frame" aria-hidden="true"></div>' +
-      '<div class="hero-content"><svg class="rings" viewBox="0 0 80 56" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="30" cy="34" r="18"/><circle cx="50" cy="34" r="18"/><path d="M23 8l4-5h7l4 5-8 8zM23 8h15M49 9h10m-5-5v10"/></svg><p class="eyebrow">Lễ thành hôn</p><h1>' + heading + '</h1><div class="hero-date">' + dottedDate(content.date) + '</div><p class="hero-invitation">' + esc(afterWedding(content) ? 'Cảm ơn bạn đã cùng chúng mình viết nên một ngày thật đẹp.' : content.invitation) + '</p><a class="hero-button" href="#save-date">Mở thiệp cưới ' + arrow + '</a></div>' +
+      '<div class="hero-content"><svg class="rings" viewBox="0 0 80 56" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="30" cy="34" r="18"/><circle cx="50" cy="34" r="18"/><path d="M23 8l4-5h7l4 5-8 8zM23 8h15M49 9h10m-5-5v10"/></svg>' + (guestName() ? '<p class="hero-guest">Thân gửi ' + esc(guestName()) + '</p>' : '') + '<p class="eyebrow">Lễ thành hôn</p><h1>' + heading + '</h1><div class="hero-date">' + dottedDate(content.date) + '</div><p class="hero-invitation">' + esc(afterWedding(content) ? 'Cảm ơn bạn đã cùng chúng mình viết nên một ngày thật đẹp.' : content.invitation) + '</p><a class="hero-button" href="#save-date">Xem thiệp mời ' + arrow + '</a></div>' +
       '<div class="hero-meta"><span>' + esc(content.time) + ' <i aria-hidden="true">·</i> ' + esc(content.venueName) + '</span><a href="#story">Chuyện chúng mình <span aria-hidden="true">↓</span></a></div></header>';
   }
 
@@ -125,95 +136,149 @@
 
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  function welcome(content) {
-    var intro = document.createElement('div');
-    intro.className = 'welcome';
-    intro.innerHTML = '<div class="welcome-card"><svg viewBox="0 0 320 390" aria-hidden="true">' +
-      '<rect x="6" y="6" width="308" height="378" rx="154" pathLength="1"/>' +
-      '<rect x="13" y="13" width="294" height="364" rx="147" pathLength="1"/></svg>' +
-      '<span aria-hidden="true">✦</span><p>Chào mừng bạn</p><strong>' + monogram(content) +
-      '</strong><small>' + dottedDate(content.date) + '</small><span aria-hidden="true">✦</span></div>' +
-      '<button type="button">Bỏ qua ' + arrow + '</button>';
-    app.prepend(intro);
+  function setInert(on) {
+    Array.prototype.forEach.call(app.children, function (node) {
+      if (!node.classList.contains('gate')) node.inert = on;
+    });
+    document.documentElement.classList.toggle('gate-lock', on);
+  }
+
+  function gate(content) {
+    var to = guestName();
+    var scene = document.createElement('div');
+    scene.className = 'gate';
+    scene.setAttribute('role', 'dialog');
+    scene.setAttribute('aria-modal', 'true');
+    scene.setAttribute('aria-label', 'Thiệp mời cưới');
+    var dust = '';
+    for (var i = 0; i < 10; i++) {
+      dust += '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (Math.random() * -9).toFixed(2) + 's;--s:' + (0.6 + Math.random() * 0.8).toFixed(2) + '"></i>';
+    }
+    scene.innerHTML = '<div class="gate-dust" aria-hidden="true">' + dust + '</div>' +
+      '<p class="gate-to">' + (to ? 'Thân gửi <strong>' + esc(to) + '</strong>' : 'Bạn có một thiệp mời') + '</p>' +
+      '<div class="gate-envelope">' +
+        '<div class="gate-letter" aria-hidden="true">' + ornament + '<span>Trân trọng kính mời</span><em>' + monogram(content) + '</em><small>' + dottedDate(content.date) + '</small></div>' +
+        '<div class="gate-pocket" aria-hidden="true"><span>' + esc(coupleNames(content)) + '</span></div>' +
+        '<div class="gate-flap" aria-hidden="true"></div>' +
+        '<button class="gate-seal" type="button" aria-label="Mở thiệp cưới"><span>' + monogram(content) + '</span></button>' +
+      '</div>' +
+      '<p class="gate-hint">Chạm vào dấu sáp để mở thiệp</p>' +
+      '<button class="gate-skip" type="button">Bỏ qua ' + arrow + '</button>';
+    app.prepend(scene);
+    app.classList.add('sealed');
+    setInert(true);
+    var timer = null;
+    function open() {
+      if (scene.classList.contains('opening')) return;
+      scene.classList.add('opening');
+      timer = setTimeout(finish, 2300);
+    }
     function finish() {
       clearTimeout(timer);
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', finish);
-      intro.remove();
+      scene.remove();
+      app.classList.remove('sealed');
+      setInert(false);
+      var main = document.getElementById('main-content');
+      if (main) main.focus({ preventScroll: true });
     }
     function onKey(event) {
-      if (event.key === 'Escape' || event.key === 'Tab') finish();
+      if (event.key === 'Escape') finish();
     }
-    var timer = setTimeout(finish, 2650);
-    intro.onclick = finish;
+    scene.querySelector('.gate-skip').onclick = function (event) { event.stopPropagation(); finish(); };
+    scene.onclick = function () {
+      if (scene.classList.contains('opening')) finish(); else open();
+    };
     window.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', finish, {once: true});
   }
 
-  function openLetter(event) {
-    if (reducedMotion.matches || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (app.querySelector('.letter-scene')) return;
-    var scene = document.createElement('div');
-    scene.className = 'letter-scene';
-    scene.setAttribute('aria-hidden', 'true');
-    scene.innerHTML = '<div class="envelope"><div class="letter">' + ornament +
-      '<em>' + monogram(currentConfig.content) + '</em>' + dottedDate(currentConfig.content.date) +
-      '</div><div class="pocket"></div><div class="flap"></div><div class="seal">♥</div></div>';
-    app.appendChild(scene);
-    function showDate() {
-      if (!scene.isConnected) return;
-      var section = document.getElementById('save-date');
-      section.tabIndex = -1;
-      section.focus({preventScroll: true});
-      section.scrollIntoView({behavior: 'instant'});
-      history.pushState(null, '', '#save-date');
-    }
-    var timer = setTimeout(showDate, 1200);
-    function dismiss() {
-      clearTimeout(timer);
-      scene.remove();
-      window.removeEventListener('keydown', skip);
-    }
-    function skip(e) {
-      if (e.key === 'Escape' || e.key === 'Tab') dismiss();
-    }
-    window.addEventListener('keydown', skip);
-    scene.onclick = function () {
-      if (location.hash !== "#save-date" || document.activeElement.id !== "save-date") showDate();
-      dismiss();
+  var plane = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 30 60 6 44 58 30 38Z" fill="#fffaf0" stroke="#9a7445" stroke-width="1.6" stroke-linejoin="round"/><path d="M60 6 30 38 26 54 34 42" fill="#efe0c8" stroke="#9a7445" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  function flyWish(form, done) {
+    if (reducedMotion.matches || !document.body.animate) { done(); return; }
+    var rect = form.getBoundingClientRect();
+    var paper = document.createElement('div');
+    paper.className = 'paper-fold';
+    paper.setAttribute('aria-hidden', 'true');
+    paper.style.cssText = 'left:' + rect.left + 'px;top:' + rect.top + 'px;width:' + rect.width + 'px;height:' + rect.height + 'px';
+    document.body.appendChild(paper);
+    form.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+    var fold = paper.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: 'scale(.6,.35) rotate(-4deg)', opacity: 1, offset: .55 },
+      { transform: 'scale(.12,.1) rotate(-25deg)', opacity: .9 }
+    ], { duration: 520, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+    fold.onfinish = function () {
+      paper.remove();
+      var flyer = document.createElement('div');
+      flyer.className = 'paper-plane';
+      flyer.innerHTML = plane;
+      flyer.style.left = (rect.left + rect.width / 2 - 32) + 'px';
+      flyer.style.top = (rect.top + rect.height / 2 - 32) + 'px';
+      document.body.appendChild(flyer);
+      var dx = innerWidth - rect.left - rect.width / 2 + 80;
+      var dy = -(rect.top + rect.height / 2 + 120);
+      var flight = flyer.animate([
+        { transform: 'translate(0,0) rotate(-12deg) scale(.6)', opacity: 0 },
+        { transform: 'translate(-30px,26px) rotate(-4deg) scale(1)', opacity: 1, offset: .18 },
+        { transform: 'translate(' + dx * .35 + 'px,' + dy * .1 + 'px) rotate(-18deg) scale(1)', offset: .5 },
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(-30deg) scale(.5)', opacity: .2 }
+      ], { duration: 1150, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
+      flight.onfinish = function () {
+        flyer.remove();
+        form.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'ease-out' });
+        done();
+      };
     };
-    setTimeout(dismiss, 1900);
   }
 
   function celebrate(dialog) {
-    if (reducedMotion.matches || !dialog.animate) return;
-    var shower = document.createElement('div');
-    shower.className = 'shower';
-    shower.setAttribute('aria-hidden', 'true');
-    dialog.appendChild(shower);
-    var colors = ['#f9d480', '#ffafa5', '#fff7db', '#d98a73'];
-    for (var i = 0; i < 74; i++) {
-      var piece = document.createElement('i');
-      piece.style.color = colors[i % colors.length];
-      if (i % 5 === 0) piece.textContent = '♥';
-      shower.appendChild(piece);
-      var side = i % 2 ? 1 : -1;
-      var speed = side * (Math.random() * 0.62 + 0.08) * Math.min(innerWidth, 900);
-      var lift = innerHeight * (.68 + Math.random() * .55);
-      var spin = Math.random() * 900 - 450;
-      var frames = [];
-      for (var j = 0; j <= 24; j++) {
-        var t = j / 24;
-        var x = side * innerWidth * .34 - speed * t;
-        var y = innerHeight * .35 - 4 * lift * t * (1 - t) + innerHeight * .28 * t;
-        frames.push({transform: 'translate(' + x + 'px,' + y + 'px) rotate(' + spin*t + 'deg) rotateY(' + t*720 + 'deg)', opacity: Math.min(1, (1-t)*5)});
-      }
-      piece.animate(frames, {duration: 1800 + Math.random()*700, delay: Math.random()*380, fill: 'both'});
+    if (reducedMotion.matches) return;
+    var canvas = document.createElement('canvas');
+    canvas.className = 'shower';
+    canvas.setAttribute('aria-hidden', 'true');
+    dialog.appendChild(canvas);
+    var ratio = Math.min(window.devicePixelRatio || 1, 2);
+    var w = innerWidth, h = innerHeight;
+    canvas.width = w * ratio;
+    canvas.height = h * ratio;
+    var ctx = canvas.getContext('2d');
+    ctx.scale(ratio, ratio);
+    var colors = ['#f2c86b', '#f6a99c', '#fff3d6', '#d98a73', '#c9a2d6'];
+    var bits = [];
+    for (var i = 0; i < 56; i++) {
+      var angle = -Math.PI / 2 + (Math.random() - .5) * 2.2;
+      var speed = 6 + Math.random() * 9;
+      bits.push({ x: w / 2, y: h * .55, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3, s: 5 + Math.random() * 6, c: colors[i % colors.length], heart: i % 4 === 0, wob: Math.random() * 6.3 });
     }
-    setTimeout(function () { shower.remove(); }, 3000);
+    var start = performance.now();
+    function heart(s) {
+      ctx.beginPath();
+      ctx.moveTo(0, s * .35);
+      ctx.bezierCurveTo(-s, -s * .3, -s * .4, -s, 0, -s * .4);
+      ctx.bezierCurveTo(s * .4, -s, s, -s * .3, 0, s * .35);
+      ctx.fill();
+    }
+    function frame(now) {
+      var t = (now - start) / 2600;
+      ctx.clearRect(0, 0, w, h);
+      if (t >= 1 || !canvas.isConnected) { canvas.remove(); return; }
+      ctx.globalAlpha = t > .7 ? (1 - t) / .3 : 1;
+      bits.forEach(function (b) {
+        b.vy += .22; b.vx *= .985; b.vy *= .985;
+        b.wob += .08; b.x += b.vx + Math.sin(b.wob) * .6; b.y += b.vy; b.r += b.vr;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.r);
+        ctx.fillStyle = b.c;
+        if (b.heart) heart(b.s * 1.3);
+        else { ctx.scale(1, Math.abs(Math.cos(b.wob))); ctx.fillRect(-b.s / 2, -b.s, b.s, b.s * 2); }
+        ctx.restore();
+      });
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
   }
-
   var revealObserver;
   function animateInvitation() {
     if (revealObserver) revealObserver.disconnect();
@@ -224,12 +289,12 @@
         entry.target.classList.add('arrive');
         revealObserver.unobserve(entry.target);
       });
-    });
+    }, { rootMargin: '0px 0px -12% 0px' });
     app.querySelectorAll('.ceremony-card, .ceremony-media, .section-heading, .section-copy, .gallery:not(.slideshow) figure, .story-images, .rsvp-inner, .wish-form-panel, .wish-card').forEach(function (node) {
       revealObserver.observe(node);
     });
     var hero = app.querySelector('.hero');
-    for (var i = 0; i < 16; i++) {
+    for (var i = 0; i < 10; i++) {
       var petal = document.createElement('i');
       petal.className = 'petal';
       petal.style.left = Math.random() * 99 + '%';
@@ -255,8 +320,17 @@
   function renderStory(config) {
     var content = config.content || {};
     var images = WeddingApp.imageList(config, 'story').slice(-3);
-    return '<section class="section story-section story-' + config.storyLayout + (!images.length ? ' is-text-only' : '') + '" id="story" aria-labelledby="story-title"><div class="section-copy">' + ornament + '<p class="eyebrow">Chuyện chúng mình</p><h2 id="story-title">' + esc(content.storyTitle || 'Chuyện chúng mình') + '</h2><div class="small-rule" aria-hidden="true"></div><p class="story-text">' + esc(content.storyText) + '</p><p class="story-signature">' + esc(coupleNames(content)) + '</p></div>' +
+    return '<section class="section story-section story-' + config.storyLayout + (!images.length ? ' is-text-only' : '') + '" id="story" aria-labelledby="story-title"><div class="section-copy">' + ornament + '<p class="eyebrow">Chuyện chúng mình</p><h2 id="story-title">' + esc(content.storyTitle || 'Chuyện chúng mình') + '</h2><div class="small-rule" aria-hidden="true"></div><p class="story-text">' + inkWords(content.storyText) + '</p><p class="story-signature">' + esc(coupleNames(content)) + '</p></div>' +
       (images.length ? '<div class="story-images">' + images.map(function (image) { return imageTag(image, WeddingApp.blockAlt('story')); }).join('') + '<span class="photo-note">Một hành trình, hai trái tim.</span></div>' : '') + '</section>';
+  }
+
+  function inkWords(text) {
+    var index = 0;
+    return String(text || '').split('\n').map(function (line) {
+      return line.split(/\s+/).filter(Boolean).map(function (word) {
+        return '<span class="ink" style="--i:' + Math.min(index++, 70) + '">' + esc(word) + '</span>';
+      }).join(' ');
+    }).join('<br>');
   }
 
   function renderCeremony(config) {
@@ -353,6 +427,7 @@
     buttons[0].onclick = function () {
       player.hidden = !player.hidden;
       grid.classList.toggle('slideshow', !player.hidden);
+      grid.classList.toggle('dealt', player.hidden);
       buttons[0].textContent = player.hidden ? 'Trình chiếu' : 'Tất cả ảnh';
       show(index);
     };
@@ -483,7 +558,13 @@
 
   function setCountdownValue(key, value) {
     var node = document.querySelector('[data-countdown-value="' + key + '"]');
-    if (node) node.textContent = value < 10 ? '0' + value : String(value);
+    if (!node) return;
+    var text = value < 10 ? '0' + value : String(value);
+    if (node.textContent === text) return;
+    node.textContent = text;
+    if (node.animate && !reducedMotion.matches && !document.hidden) {
+      node.animate([{ transform: 'translateY(-40%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.7,.3,1)' });
+    }
   }
 
   function bindWishForm() {
@@ -520,8 +601,10 @@
           thanks.className = 'thanks';
           thanks.setAttribute('aria-labelledby', 'thanks-title');
           thanks.innerHTML = '<div class="thanks-body">' + ornament + '<h2 id="thanks-title">Cảm ơn ' + esc(form.elements.name.value.trim()) + '!</h2><p>Chúng mình đã nhận được lời chúc của bạn.</p><em>' + esc(coupleNames(currentConfig.content)) + '</em><form method="dialog"><button class="button button-primary">Xem sổ lưu bút</button></form></div>';
-          form.reset();
-          if (thanks.showModal) {
+          var firstCard = document.querySelector('#wish-list .wish-card');
+          if (firstCard) firstCard.classList.add('is-new');
+          flyWish(form, function () {
+            if (!thanks.showModal) return;
             app.appendChild(thanks);
             thanks.onclose = function () {
               thanks.remove();
@@ -529,7 +612,8 @@
             };
             thanks.showModal();
             celebrate(thanks);
-          }
+          });
+          form.reset();
         })
         .catch(function (error) {
           status.textContent = error instanceof TypeError
