@@ -8,6 +8,11 @@ const {
   normalizeConfig, isValidWish, normalizeWish, cleanText
 } = weddingData;
 
+const DAY = 86400000;
+const BURST_WINDOW = 10 * 60 * 1000;
+const BURST_LIMIT = 3;
+const DAILY_LIMIT = 10;
+
 const imageTypes = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
   webp: 'image/webp', gif: 'image/gif'
@@ -54,6 +59,27 @@ export class WeddingData extends DurableObject {
     const wishes = [wish, ...this.getWishes()].slice(0, MAX_WISHES);
     this.ctx.storage.kv.put('wishes', wishes);
     return { wish, wishes };
+  }
+
+  allowWish(ip, name, message, now = Date.now()) {
+    const recent = this.getWishes().slice(0, 50);
+    const text = message.toLowerCase();
+    if (recent.some(wish => wish.message.toLowerCase() === text)) return 'duplicate';
+
+    const hits = this.ctx.storage.kv.get('wish-rate') ?? {};
+    for (const key of Object.keys(hits)) {
+      hits[key] = hits[key].filter(time => now - time < DAY);
+      if (!hits[key].length) delete hits[key];
+    }
+    const mine = hits[ip] ?? [];
+    if (mine.filter(time => now - time < BURST_WINDOW).length >= BURST_LIMIT || mine.length >= DAILY_LIMIT) {
+      return 'rate';
+    }
+    const keys = Object.keys(hits);
+    if (keys.length > 5000) delete hits[keys[0]];
+    hits[ip] = [...mine, now];
+    this.ctx.storage.kv.put('wish-rate', hits);
+    return null;
   }
 
   removeWish(id) {
@@ -127,11 +153,20 @@ async function handleApi(request, env, url) {
     case 'GET /api/wishes':
       return json(await data.getWishes());
     case 'POST /api/wishes': {
+      if (request.headers.get('Origin') !== url.origin) throw new HttpError(403, 'Nguồn yêu cầu không hợp lệ.');
+      if (!(request.headers.get('Content-Type') ?? '').startsWith('application/json')) {
+        throw new HttpError(415, 'Dữ liệu gửi lên không hợp lệ.');
+      }
       const payload = await readJson(request);
+      if (payload.website) throw new HttpError(400, 'Không thể gửi lời chúc.');
       const name = cleanText(payload.name, 80);
       const message = cleanText(payload.message, 600);
-      if (!name) throw new HttpError(400, 'Vui lòng nhập tên của bạn.');
-      if (!message) throw new HttpError(400, 'Vui lòng nhập lời chúc.');
+      if (name.length < 2) throw new HttpError(400, 'Vui lòng nhập tên của bạn.');
+      if (message.length < 4) throw new HttpError(400, 'Lời chúc hơi ngắn, bạn viết thêm chút nhé.');
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+      const blocked = await data.allowWish(ip, name, message);
+      if (blocked === 'duplicate') throw new HttpError(409, 'Lời chúc này đã có trong sổ lưu bút.');
+      if (blocked === 'rate') throw new HttpError(429, 'Bạn gửi hơi nhanh. Vui lòng thử lại sau ít phút.');
       return json(await data.addWish(name, message), 201);
     }
     case 'DELETE /api/wishes': {
@@ -232,6 +267,9 @@ async function uploadImages(request, bucket, data, block) {
         Object.keys(imageTypes).find(ext => imageTypes[ext] === file.type.toLowerCase());
       if (!extension) continue;
 
+      const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+      if (!isImage(head, extension)) continue;
+
       const key = `${crypto.randomUUID()}.${extension}`;
       await bucket.put(key, file, { httpMetadata: { contentType: imageTypes[extension] } });
       keys.push(key);
@@ -269,6 +307,15 @@ async function serveUpload(request, bucket, pathname) {
     'X-Content-Type-Options': 'nosniff',
     ETag: object.httpEtag
   } });
+}
+
+function isImage(bytes, extension) {
+  const starts = (...values) => values.every((value, index) => bytes[index] === value);
+  if (extension === 'jpg' || extension === 'jpeg') return starts(0xff, 0xd8, 0xff);
+  if (extension === 'png') return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+  if (extension === 'gif') return starts(0x47, 0x49, 0x46, 0x38);
+  if (extension === 'webp') return starts(0x52, 0x49, 0x46, 0x46) && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+  return false;
 }
 
 function uploadKey(pathname) {

@@ -67,7 +67,7 @@
     });
   }
 
-  function submitWish(name, message) {
+  function submitWish(name, message, website) {
     return requestJson('/api/wishes', {
       method: 'POST',
       headers: {
@@ -75,7 +75,8 @@
       },
       body: JSON.stringify({
         name: name,
-        message: message
+        message: message,
+        website: website || ''
       })
     });
   }

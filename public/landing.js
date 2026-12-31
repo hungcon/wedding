@@ -14,9 +14,9 @@
   var galleryIndex = 0;
   var galleryTrigger = null;
   var templates = {
-    classic: ['story', 'ceremony', 'locations', 'gallery', 'rsvp', 'wishes'],
-    editorial: ['gallery', 'story', 'ceremony', 'locations', 'rsvp', 'wishes'],
-    minimal: ['ceremony', 'locations', 'story', 'gallery', 'rsvp', 'wishes']
+    classic: ['story', 'ceremony', 'locations', 'gallery', 'wishes'],
+    editorial: ['story', 'ceremony', 'locations', 'gallery', 'wishes'],
+    minimal: ['ceremony', 'locations', 'story', 'gallery', 'wishes']
   };
   var arrow = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var ornament = '<svg class="floral-mark" viewBox="0 0 100 64" fill="none" aria-hidden="true"><path d="M10 54C36 54 48 36 52 8M52 8c-16 3-21 12-17 21C46 27 52 19 52 8Zm-8 32c-17-6-26-3-29 7 13 5 23 3 29-7Zm3-8c15 2 26-4 28-16-15-2-25 4-28 16Zm-12 18c15 8 29 5 34-5-14-7-26-5-34 5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
@@ -70,8 +70,8 @@
       if (section === 'ceremony') return renderCeremony(config);
       if (section === 'gallery') return renderGallery(config);
       if (section === 'locations') return renderLocations(config);
-      if (section === 'wishes') return renderWishes();
-      return renderRsvp(config);
+      if (section === 'wishes') return renderWishes(config);
+      return '';
     }).join('');
     var keptGate = app.querySelector('.gate');
     app.className = 'landing-shell page-' + config.page + (keptGate ? ' sealed' : '');
@@ -83,6 +83,7 @@
     startCountdown(config);
     bindWishForm();
     bindGallery();
+    bindMaps();
     observeNavigation();
     var menu = app.querySelector('.menu-toggle');
     menu.onclick = function () {
@@ -116,7 +117,7 @@
   function renderNavigation(content) {
     var links = '<a href="#story">Chuyện chúng mình</a><a href="#ceremony">Lễ cưới</a>';
     if (content.brideFamilyAddress || content.groomFamilyAddress) links += '<a href="#locations">Địa điểm</a>';
-    links += '<a href="#gallery">Album ảnh</a><a href="#rsvp">Thiệp mời</a>';
+    links += '<a href="#gallery">Album ảnh</a><a href="#wishes">Sổ lưu bút</a>';
     return '<a class="skip-link" href="#main-content">Đến nội dung thiệp</a><nav class="landing-nav" aria-label="Điều hướng thiệp cưới"><a class="wedding-brand" href="#home" aria-label="Về đầu thiệp">' + monogram(content) + '</a><button class="menu-toggle" aria-controls="chapters" aria-expanded="false" aria-label="Mục lục thiệp">☰</button><div id="chapters" class="nav-links">' + links + '</div><a class="nav-invitation" href="#wishes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 21 3 12C-2 5 7 0 12 7 17 0 26 5 21 12Z"/></svg> Gửi lời chúc</a></nav>';
   }
 
@@ -350,12 +351,32 @@
 
   function renderLocations(config) {
     var content = config.content || {};
-    var locations = [{ label: 'Nhà gái', title: content.brideFamilyName, address: content.brideFamilyAddress }, { label: 'Nhà trai', title: content.groomFamilyName, address: content.groomFamilyAddress }];
-    var cards = locations.filter(function (location) { return location.address; }).map(function (location) {
-      return '<article class="map-card"><div class="map-copy"><p class="eyebrow">' + esc(location.label) + '</p><h3>' + esc(location.title || location.label) + '</h3><p>' + esc(location.address) + '</p><a class="map-link" href="' + esc(googleMapOpen(location.address)) + '" target="_blank" rel="noopener noreferrer">Xem chỉ đường ' + arrow + '</a></div><iframe title="Bản đồ ' + esc(location.title || location.label) + '" src="https://maps.google.com/maps?q=' + encodeURIComponent(location.address) + '&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></article>';
+    var locations = [{ label: 'Nhà gái', title: content.brideFamilyName, address: content.brideFamilyAddress }, { label: 'Nhà trai', title: content.groomFamilyName, address: content.groomFamilyAddress }].filter(function (location) { return location.address; });
+    if (!locations.length) return '';
+    var tabs = locations.map(function (location, index) {
+      return '<article class="map-card' + (index ? '' : ' is-active') + '"><button type="button" class="map-pick" data-map="' + esc(location.address) + '" data-title="' + esc(location.title || location.label) + '" aria-pressed="' + (index ? 'false' : 'true') + '"><span class="eyebrow">' + esc(location.label) + '</span><strong>' + esc(location.title || location.label) + '</strong><span class="map-address">' + esc(location.address) + '</span></button><a class="map-link" href="' + esc(googleMapOpen(location.address)) + '" target="_blank" rel="noopener noreferrer">Chỉ đường ' + arrow + '</a></article>';
     }).join('');
-    if (!cards) return '';
-    return '<section class="section locations-section" id="locations" aria-labelledby="locations-title"><div class="section-heading"><div><p class="eyebrow">Địa điểm</p><h2 id="locations-title">Cùng tìm đường<br>đến ngày vui</h2></div><p>Hai gia đình, một niềm hạnh phúc.<br>Rất mong được đón tiếp bạn.</p></div><div class="map-grid">' + cards + '</div></section>';
+    var first = locations[0];
+    return '<section class="section locations-section" id="locations" aria-labelledby="locations-title"><div class="section-heading"><div><p class="eyebrow">Địa điểm</p><h2 id="locations-title">Cùng tìm đường<br>đến ngày vui</h2></div><p>Hai gia đình, một niềm hạnh phúc.<br>Rất mong được đón tiếp bạn.</p></div><div class="map-wrap"><div class="map-tabs">' + tabs + '</div><iframe id="map-frame" title="Bản đồ ' + esc(first.title || first.label) + '" src="' + mapEmbed(first.address) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div></section>';
+  }
+
+  function mapEmbed(address) {
+    return 'https://maps.google.com/maps?q=' + encodeURIComponent(address) + '&amp;output=embed';
+  }
+
+  function bindMaps() {
+    var frame = document.getElementById('map-frame');
+    if (!frame) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.map-pick'), function (button) {
+      button.addEventListener('click', function () {
+        Array.prototype.forEach.call(document.querySelectorAll('.map-pick'), function (other) {
+          other.setAttribute('aria-pressed', String(other === button));
+          other.parentElement.classList.toggle('is-active', other === button);
+        });
+        frame.src = mapEmbed(button.getAttribute('data-map')).replace('&amp;', '&');
+        frame.title = 'Bản đồ ' + button.getAttribute('data-title');
+      });
+    });
   }
 
   function wishItems() {
@@ -365,13 +386,10 @@
     return list || '<div class="empty-wishes">' + ornament + '<h3>Một lời chúc, ngàn yêu thương</h3><p>Hãy là người đầu tiên gửi lời chúc đến chúng mình nhé.</p></div>';
   }
 
-  function renderWishes() {
-    return '<section class="section wishes-section" id="wishes" aria-labelledby="wishes-title"><div class="wish-form-panel"><p class="eyebrow">Sổ lưu bút</p><h2 id="wishes-title">Gửi một chút<br>yêu thương</h2><p>Những lời chúc của bạn là món quà ý nghĩa trong ngày vui của chúng mình.</p><form class="wish-form" id="wish-form"><label><span>Tên của bạn</span><input type="text" name="name" placeholder="Để chúng mình biết bạn là ai" autocomplete="name" maxlength="80" required></label><label><span>Lời chúc của bạn</span><textarea name="message" placeholder="Viết đôi lời yêu thương…" rows="4" maxlength="600" required></textarea></label><div class="wish-form-actions"><button class="button button-primary" type="submit">Gửi lời chúc ' + arrow + '</button><span id="wish-status" class="wish-status" role="status" aria-live="polite"></span></div></form></div><div class="wish-list" id="wish-list">' + wishItems() + '</div></section>';
-  }
-
-  function renderRsvp(config) {
+  function renderWishes(config) {
     var content = config.content || {};
-    return '<section class="rsvp-section" id="rsvp" aria-labelledby="rsvp-title"><div class="rsvp-inner">' + ornament + '<p class="eyebrow">' + (afterWedding(content) ? 'Thay lời cảm ơn</p><h2 id="rsvp-title">Thật vui vì có bạn</h2><p>Chúng mình mong được đọc những kỷ niệm và lời chúc của bạn.' : 'Trân trọng kính mời</p><h2 id="rsvp-title">Ngày vui sẽ trọn vẹn hơn<br>khi có bạn</h2><p>' + esc(content.invitation)) + '</p><div class="rsvp-line"><span>' + esc(coupleNames(content)) + '</span><span>' + dottedDate(content.date) + '</span></div><a class="rsvp-link" href="#wishes">Viết lời chúc ' + arrow + '</a></div></section>';
+    var after = afterWedding(content);
+    return '<section class="section wishes-section" id="wishes" aria-labelledby="wishes-title"><div class="wish-form-panel"><p class="eyebrow">' + (after ? 'Thay lời cảm ơn' : 'Trân trọng kính mời') + '</p><h2 id="wishes-title">' + (after ? 'Thật vui<br>vì có bạn' : 'Ngày vui sẽ trọn vẹn<br>hơn khi có bạn') + '</h2><p>' + (after ? 'Chúng mình mong được đọc những kỷ niệm và lời chúc của bạn.' : esc(content.invitation)) + '</p><p class="wish-sign"><span>' + esc(coupleNames(content)) + '</span><span>' + dottedDate(content.date) + '</span></p><form class="wish-form" id="wish-form"><label class="wish-trap" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label><label><span>Tên của bạn</span><input type="text" name="name" placeholder="Để chúng mình biết bạn là ai" autocomplete="name" maxlength="80" required></label><label><span>Lời chúc của bạn</span><textarea name="message" placeholder="Viết đôi lời yêu thương…" rows="4" maxlength="600" required></textarea></label><div class="wish-form-actions"><button class="button button-primary" type="submit">Gửi lời chúc ' + arrow + '</button><span id="wish-status" class="wish-status" role="status" aria-live="polite"></span></div></form></div><div class="wish-list" id="wish-list">' + wishItems() + '</div></section>';
   }
 
   function renderFooter(content) {
@@ -383,13 +401,25 @@
   }
 
   var disposeAlbum;
+  var albumFits = [];
+  window.addEventListener('resize', function () { albumFits.forEach(function (fit) { fit(); }); }, { passive: true });
   function bindAlbum(dialog) {
     if (disposeAlbum) disposeAlbum();
     var grid = app.querySelector('#gallery .gallery');
     if (!grid || grid.children.length < 2) return;
     var slides = Array.from(grid.children);
+    albumFits = [];
     slides.forEach(function (slide) {
-      var backdrop = slide.querySelector("img").cloneNode();
+      var photo = slide.querySelector('img');
+      var fit = function () {
+        if (!photo.naturalWidth || !grid.clientHeight) return;
+        var ratio = (photo.naturalWidth / photo.naturalHeight) / (grid.clientWidth / grid.clientHeight);
+        slide.classList.toggle('fill', ratio > .7 && ratio < 1.45);
+      };
+      photo.addEventListener('load', fit);
+      requestAnimationFrame(fit);
+      albumFits.push(fit);
+      var backdrop = photo.cloneNode();
       backdrop.alt = "";
       backdrop.className = "album-backdrop";
       slide.prepend(backdrop);
@@ -590,7 +620,7 @@
       button.disabled = true;
       form.elements.name.disabled = true;
       form.elements.message.disabled = true;
-      WeddingApp.submitWish(form.elements.name.value, form.elements.message.value)
+      WeddingApp.submitWish(form.elements.name.value, form.elements.message.value, form.elements.website.value)
         .then(function (result) {
           currentWishes = result.wishes;
           wishesKey = JSON.stringify(currentWishes);
