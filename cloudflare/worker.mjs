@@ -130,8 +130,8 @@ async function handleApi(request, env, url) {
       const payload = await readJson(request);
       const name = cleanText(payload.name, 80);
       const message = cleanText(payload.message, 600);
-      if (name.length < 2) throw new HttpError(400, 'Vui lòng nhập tên của bạn.');
-      if (message.length < 5) throw new HttpError(400, 'Vui lòng nhập lời chúc.');
+      if (!name) throw new HttpError(400, 'Vui lòng nhập tên của bạn.');
+      if (!message) throw new HttpError(400, 'Vui lòng nhập lời chúc.');
       return json(await data.addWish(name, message), 201);
     }
     case 'DELETE /api/wishes': {

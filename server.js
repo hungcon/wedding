@@ -86,7 +86,7 @@ var server = http.createServer(function (req, res) {
   return servePublicFile(pathname.replace(/^\/+/, ''), res);
 });
 
-server.listen(PORT, function () {
+server.listen(PORT, process.env.WEDDING_HOST || undefined, function () {
   console.log('Wedding app is running at http://localhost:' + PORT);
   console.log('Admin page: http://localhost:' + PORT + '/admin');
 });
@@ -262,11 +262,11 @@ function handleAddWish(req, res) {
       var name = cleanText(payload.name, 80);
       var message = cleanText(payload.message, 600);
 
-      if (name.length < 2) {
+      if (!name) {
         return sendJson(res, 400, { error: 'Vui lòng nhập tên của bạn.' });
       }
 
-      if (message.length < 5) {
+      if (!message) {
         return sendJson(res, 400, { error: 'Vui lòng nhập lời chúc.' });
       }
 
